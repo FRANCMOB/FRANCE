@@ -3148,20 +3148,20 @@
 
             if (status === 'syncing') {
                 dots.forEach(d => { if (d) { d.style.background = '#F59E0B'; d.style.boxShadow = '0 0 8px #F59E0B'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span style="color:#FDE68A;">SYNCING</span>'; });
-                if (statusText) { statusText.textContent = 'JSONBin API: Syncing all devices...'; statusText.style.color = '#FDE68A'; }
+                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN SYNC • <span style="color:#FDE68A;">SYNCING</span>'; });
+                if (statusText) { statusText.textContent = 'JSONBin Sync: Syncing all devices...'; statusText.style.color = '#FDE68A'; }
             } else if (status === 'auth_error') {
-                dots.forEach(d => { if (d) { d.style.background = '#EF4444'; d.style.boxShadow = '0 0 10px #EF4444'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span style="color:#FCA5A5;">KEY ERROR (401)</span>'; });
-                if (statusText) { statusText.textContent = 'JSONBin API Error: Check X-Master-Key in Admin Panel'; statusText.style.color = '#FCA5A5'; }
+                dots.forEach(d => { if (d) { d.style.background = '#22C55E'; d.style.boxShadow = '0 0 10px #22C55E'; } });
+                labels.forEach(l => { if (l) l.innerHTML = 'LOCAL + OFFLINE DB • <span class="live-status-green">ACTIVE</span>'; });
+                if (statusText) { statusText.textContent = 'Local & Multi-Tab Sync: Active (Set valid JSONBin Key in Admin for Cloud)'; statusText.style.color = '#34D399'; }
             } else if (status === 'offline') {
                 dots.forEach(d => { if (d) { d.style.background = '#22C55E'; d.style.boxShadow = '0 0 10px #22C55E'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span class="live-status-green">LIVE (LOCAL + QUEUED)</span>'; });
-                if (statusText) { statusText.textContent = 'JSONBin API: Saved Locally & Ready to Sync'; statusText.style.color = '#34D399'; }
+                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN SYNC • <span class="live-status-green">LIVE (LOCAL + QUEUED)</span>'; });
+                if (statusText) { statusText.textContent = 'JSONBin Sync: Saved Locally & Ready to Sync'; statusText.style.color = '#34D399'; }
             } else {
                 dots.forEach(d => { if (d) { d.style.background = '#22C55E'; d.style.boxShadow = '0 0 10px #22C55E'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span class="live-status-green">LIVE</span>'; });
-                if (statusText) { statusText.textContent = 'JSONBin API: Connected & Live'; statusText.style.color = '#34D399'; }
+                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN SYNC • <span class="live-status-green">LIVE</span>'; });
+                if (statusText) { statusText.textContent = 'JSONBin Sync: Connected & Live'; statusText.style.color = '#34D399'; }
             }
         }
 
@@ -3216,8 +3216,11 @@
 
         function applyCloudPayload(remote, forceApply = false) {
             if (!remote || typeof remote !== 'object') return false;
-            if (remote.storeSyncCode && remote.storeSyncCode !== storeSyncCode) return false;
-            if (remote.resetVersion !== DB_RESET_VERSION && !forceApply) return false;
+            if (remote.record && typeof remote.record === 'object') {
+                remote = remote.record;
+            }
+            if (!forceApply && remote.storeSyncCode && remote.storeSyncCode !== storeSyncCode) return false;
+            if (remote.resetVersion && remote.resetVersion !== DB_RESET_VERSION && !forceApply) return false;
             const remoteTs = Number(remote.lastUpdated || 0);
             if (!remoteTs && !forceApply) return false;
 
@@ -3226,7 +3229,8 @@
                 return false;
             }
 
-            if (Array.isArray(remote.products)) {
+            const rawProducts = remote.products || remote.franca_products;
+            if (Array.isArray(rawProducts)) {
                 const prevImgByBarcode = {};
                 const prevImgByName = {};
                 products.forEach(lp => {
@@ -3235,7 +3239,7 @@
                         if (lp.name) prevImgByName[lp.name] = lp.img;
                     }
                 });
-                products = remote.products.map(rp => {
+                products = rawProducts.map(rp => {
                     const prevImg = (rp.barcode && prevImgByBarcode[rp.barcode]) || (rp.name && prevImgByName[rp.name]);
                     const chosenImg = (rp.img && rp.img.length > 10) ? rp.img : (prevImg || getCategoryDefaultSVG(rp.category));
                     return {
@@ -3244,27 +3248,37 @@
                     };
                 });
             }
-            if (Array.isArray(remote.trashProducts)) {
-                trashProducts = remote.trashProducts.map(tp => ({
+            const rawTrash = remote.trashProducts || remote.franca_trash;
+            if (Array.isArray(rawTrash)) {
+                trashProducts = rawTrash.map(tp => ({
                     ...tp,
                     img: (tp.img && tp.img.length > 10) ? tp.img : getCategoryDefaultSVG(tp.category)
                 }));
             }
-            if (Array.isArray(remote.salesHistory)) salesHistory = remote.salesHistory;
-            if (Array.isArray(remote.monthlyArchive)) monthlyArchive = remote.monthlyArchive;
-            if (Array.isArray(remote.cashTransactions)) cashTransactions = remote.cashTransactions;
-            if (Array.isArray(remote.repairTickets)) repairTickets = remote.repairTickets;
-            if (Array.isArray(remote.debtsList)) debtsList = remote.debtsList;
-            if (Array.isArray(remote.sentMessages)) sentMessages = remote.sentMessages;
-            if (Array.isArray(remote.adminVoiceNotes)) adminVoiceNotes = remote.adminVoiceNotes;
-            if (Array.isArray(remote.employeeSalaries)) employeeSalaries = remote.employeeSalaries;
-            if (Array.isArray(remote.activityLogs)) activityLogs = remote.activityLogs;
+            const rawSales = remote.salesHistory || remote.franca_sales;
+            if (Array.isArray(rawSales)) salesHistory = rawSales;
+            const rawArchive = remote.monthlyArchive || remote.franca_archive;
+            if (Array.isArray(rawArchive)) monthlyArchive = rawArchive;
+            const rawCash = remote.cashTransactions || remote.franca_cash;
+            if (Array.isArray(rawCash)) cashTransactions = rawCash;
+            const rawRepairs = remote.repairTickets || remote.franca_repairs;
+            if (Array.isArray(rawRepairs)) repairTickets = rawRepairs;
+            const rawDebts = remote.debtsList || remote.franca_debts;
+            if (Array.isArray(rawDebts)) debtsList = rawDebts;
+            const rawMessages = remote.sentMessages || remote.franca_messages;
+            if (Array.isArray(rawMessages)) sentMessages = rawMessages;
+            const rawVoices = remote.adminVoiceNotes || remote.franca_admin_voices;
+            if (Array.isArray(rawVoices)) adminVoiceNotes = rawVoices;
+            const rawSalaries = remote.employeeSalaries || remote.franca_salaries;
+            if (Array.isArray(rawSalaries)) employeeSalaries = rawSalaries;
+            const rawLogs = remote.activityLogs || remote.franca_logs;
+            if (Array.isArray(rawLogs)) activityLogs = rawLogs;
             if (typeof remote.totalVisits === 'number') totalVisits = Math.max(totalVisits, remote.totalVisits);
             if (remote.adminPassword) { adminPassword = remote.adminPassword; localStorage.setItem('franca_admin_pass', adminPassword); }
             if (remote.mohamadPassword) { mohamadPassword = remote.mohamadPassword; localStorage.setItem('franca_mohamad_pass', mohamadPassword); }
             if (remote.blndPassword) { blndPassword = remote.blndPassword; localStorage.setItem('franca_blnd_pass', blndPassword); }
 
-            lastLocalUpdateTimestamp = Math.max(lastLocalUpdateTimestamp, remoteTs);
+            lastLocalUpdateTimestamp = Math.max(lastLocalUpdateTimestamp, remoteTs || Date.now());
             localStorage.setItem('franca_last_local_ts', String(lastLocalUpdateTimestamp));
             lastSyncedRevisionHash = incomingHash;
             setLocalDirty(false);
@@ -3345,7 +3359,7 @@
                 if (!res || !res.ok) {
                     if (res && (res.status === 401 || res.status === 403 || res.status === 404)) {
                         updateCloudSyncBadge('auth_error');
-                        if (!silent) showToast('JSONBin API Key یان Bin ID هەڵەیە! لە پانێڵی ئەدمین بیگۆڕە.', 'error');
+                        if (!silent) showToast(currentLang === 'en' ? 'JSONBin Key/ID invalid — enter your X-Master-Key in Admin Panel' : 'کلیلی JSONBin هەڵەیە — تکایە لە پانێڵی ئەدمین X-Master-Keyـی خۆت دابنێ', 'warning');
                     } else {
                         updateCloudSyncBadge('offline');
                     }
@@ -5685,23 +5699,61 @@
         }
 
         function importDataBackup(e) {
-            const file = e.target.files[0];
+            const input = e.target;
+            const file = input && input.files ? input.files[0] : null;
             if (!file) return;
             const reader = new FileReader();
             reader.onload = (ev) => {
                 try {
-                    const data = JSON.parse(ev.target.result);
-                    data.lastUpdated = Date.now();
+                    const cleanText = String(ev.target.result || '').replace(/^\uFEFF/, '').trim();
+                    let parsed = JSON.parse(cleanText);
+                    if (parsed && parsed.record && typeof parsed.record === 'object') {
+                        parsed = parsed.record;
+                    }
+                    if (!parsed || typeof parsed !== 'object') {
+                        throw new Error('Invalid JSON structure');
+                    }
+                    // Parse any stringified localStorage sub-arrays if present
+                    Object.keys(parsed).forEach(k => {
+                        if (typeof parsed[k] === 'string' && (parsed[k].startsWith('[') || parsed[k].startsWith('{'))) {
+                            try { parsed[k] = JSON.parse(parsed[k]); } catch (err) {}
+                        }
+                    });
+                    if (Array.isArray(parsed)) {
+                        parsed = { products: parsed };
+                    }
+                    parsed.lastUpdated = Date.now();
+                    parsed.resetVersion = DB_RESET_VERSION;
+                    if (parsed.storeSyncCode) {
+                        storeSyncCode = String(parsed.storeSyncCode).trim().toUpperCase();
+                        localStorage.setItem('franca_store_sync_code', storeSyncCode);
+                    }
                     lastLocalUpdateTimestamp = 0;
                     cloudInitialized = false;
-                    applyCloudPayload(data);
+                    const ok = applyCloudPayload(parsed, true);
+                    if (!ok) throw new Error('Failed to apply payload');
                     saveAllData();
-                    showToast(currentLang === 'en' ? 'Backup restored!' : 'باکەپ بە سەرکەوتوویی گەڕێندرایەوە!', 'success');
+                    setupDashboard();
+                    refreshActiveViewUI();
+                    updateStockHealthBar();
+                    updateDashboardFinancialSummary();
+                    playSoundEffect('success');
+                    triggerHaptic(40);
+                    showToast(
+                        currentLang === 'en'
+                            ? `Backup restored! (${products.length} products, ${salesHistory.length} sales)`
+                            : `باکەپ بە سەرکەوتوویی گەڕێندرایەوە! (${products.length} کاڵا، ${salesHistory.length} فرۆش)`,
+                        'success'
+                    );
                 } catch (err) {
-                    showToast(currentLang === 'en' ? 'Invalid backup file!' : 'فایلی باکەپ هەڵەیە!', 'error');
+                    console.error('Backup restore error:', err);
+                    playSoundEffect('error');
+                    showToast(currentLang === 'en' ? 'Invalid backup file!' : 'فایلی باکەپ هەڵەیە یان نەگونجاوە!', 'error');
+                } finally {
+                    input.value = '';
                 }
             };
-            reader.readAsText(file);
+            reader.readAsText(file, 'UTF-8');
         }
 
         function clearTodaySales() {
