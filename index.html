@@ -2991,6 +2991,7 @@
         /* =========================================================
            PERSISTENT MULTI-DEVICE LIVE CLOUD SYNC (JSONBIN.IO) + OFFLINE DB
            ========================================================= */
+        const DB_RESET_VERSION = 'FRANCA_RESET_V11_2026';
         const DEFAULT_JSONBIN_BIN_ID = '69be8cb0aa77b81da905d2fc';
         const DEFAULT_JSONBIN_MASTER_KEY = '$2a$10$Qbbz3zR0/f1e68uQ3H4eP.n9cJrgxF456d491B07y9U3o7R5t.o1q';
         let JSONBIN_BIN_ID = localStorage.getItem('franca_jsonbin_id') || DEFAULT_JSONBIN_BIN_ID;
@@ -2999,6 +3000,23 @@
         const DEFAULT_STORE_SYNC_ROOM = 'FRANCA-MOBILE-GLOBAL';
         let storeSyncCode = (new URLSearchParams(window.location.search).get('sync') || localStorage.getItem('franca_store_sync_code') || DEFAULT_STORE_SYNC_ROOM).trim().toUpperCase();
         localStorage.setItem('franca_store_sync_code', storeSyncCode);
+
+        // Perform one-time full database reset & set all passwords to '11'
+        if (localStorage.getItem('franca_db_reset_ver') !== DB_RESET_VERSION) {
+            [
+                'franca_products', 'franca_trash', 'franca_sales', 'franca_archive',
+                'franca_cash', 'franca_repairs', 'franca_debts', 'franca_messages',
+                'franca_admin_voices', 'franca_salaries', 'franca_logs',
+                'franca_add_draft', 'franca_device_pin'
+            ].forEach(k => localStorage.removeItem(k));
+            localStorage.setItem('franca_visits', '1');
+            localStorage.setItem('franca_admin_pass', '11');
+            localStorage.setItem('franca_mohamad_pass', '11');
+            localStorage.setItem('franca_blnd_pass', '11');
+            localStorage.setItem('franca_last_local_ts', String(Date.now()));
+            localStorage.setItem('franca_local_dirty', '1');
+            localStorage.setItem('franca_db_reset_ver', DB_RESET_VERSION);
+        }
 
         const DEVICE_INSTANCE_ID = localStorage.getItem('franca_device_id') || ('DEV-' + Math.random().toString(36).slice(2, 10));
         localStorage.setItem('franca_device_id', DEVICE_INSTANCE_ID);
@@ -3151,6 +3169,7 @@
             const keepImage = (str) => (str && typeof str === 'string') ? str : '';
 
             return {
+                resetVersion: DB_RESET_VERSION,
                 storeSyncCode,
                 lastUpdated: lastLocalUpdateTimestamp,
                 updatedByDevice: DEVICE_INSTANCE_ID,
@@ -3198,6 +3217,7 @@
         function applyCloudPayload(remote, forceApply = false) {
             if (!remote || typeof remote !== 'object') return false;
             if (remote.storeSyncCode && remote.storeSyncCode !== storeSyncCode) return false;
+            if (remote.resetVersion !== DB_RESET_VERSION && !forceApply) return false;
             const remoteTs = Number(remote.lastUpdated || 0);
             if (!remoteTs && !forceApply) return false;
 
@@ -3335,6 +3355,11 @@
                 const remote = json && json.record ? json.record : null;
 
                 if (remote && (!remote.storeSyncCode || remote.storeSyncCode === storeSyncCode)) {
+                    if (remote.resetVersion !== DB_RESET_VERSION) {
+                        cloudInitialized = true;
+                        await pushToCloudNow();
+                        return;
+                    }
                     const remoteTs = Number(remote.lastUpdated || 0);
                     const remoteHash = computeStateHash(remote);
 
@@ -3678,9 +3703,9 @@
         let activityLogs = JSON.parse(localStorage.getItem('franca_logs')) || [];
 
         let totalVisits = parseInt(localStorage.getItem('franca_visits') || '1', 10);
-        let adminPassword = localStorage.getItem('franca_admin_pass') || '2026';
-        let mohamadPassword = localStorage.getItem('franca_mohamad_pass') || '1111';
-        let blndPassword = localStorage.getItem('franca_blnd_pass') || '2222';
+        let adminPassword = localStorage.getItem('franca_admin_pass') || '11';
+        let mohamadPassword = localStorage.getItem('franca_mohamad_pass') || '11';
+        let blndPassword = localStorage.getItem('franca_blnd_pass') || '11';
         let currentUserRole = 'admin';
         let currentUserName = 'بەڕێوەبەر (Admin)';
         let selectedCategoryFilter = 'all';
@@ -5792,13 +5817,31 @@
         }
 
         function emergencyResetToInitial() {
-            customConfirm(t('emergencyResetBtn'), currentLang === 'en' ? 'Restore all initial store products?' : 'هەموو کاڵا سەرەتاییەکانی دوکان بگەڕێنرێنەوە؟', () => {
-                products = [...INITIAL_PRODUCTS_CATALOG];
+            customConfirm(t('emergencyResetBtn'), currentLang === 'en' ? 'Reset entire database to empty & set all passwords to 11?' : 'هەموو داتابەیس ڕێسێت بکرێت و پاسووردی هەمووان بکرێت بە 11؟', () => {
+                products = [];
                 trashProducts = [];
+                salesHistory = [];
+                monthlyArchive = [];
+                cashTransactions = [];
+                repairTickets = [];
+                debtsList = [];
+                sentMessages = [];
+                adminVoiceNotes = [];
+                employeeSalaries = [];
+                activityLogs = [];
+                totalVisits = 1;
+                adminPassword = '11';
+                mohamadPassword = '11';
+                blndPassword = '11';
+                localStorage.setItem('franca_visits', '1');
+                localStorage.setItem('franca_admin_pass', '11');
+                localStorage.setItem('franca_mohamad_pass', '11');
+                localStorage.setItem('franca_blnd_pass', '11');
                 saveAllData();
-                renderTrashBin();
+                refreshActiveViewUI();
                 updateStockHealthBar();
-                showToast(currentLang === 'en' ? 'Factory catalog restored!' : 'کەتەلۆگی سەرەتایی گەڕێندرایەوە!', 'success');
+                updateDashboardFinancialSummary();
+                showToast(currentLang === 'en' ? 'Database reset & synced online!' : 'هەموو داتابەیس ڕێسێت کرا و بە ئۆنلاین هاوکات کرا!', 'success');
             });
         }
 
@@ -5952,8 +5995,10 @@
             if (localStorage.getItem('franca_solid_bg') === 'true') document.body.classList.add('solid-bg');
 
             const offlineSnap = await loadOfflineDBSnapshot();
-            if (offlineSnap && Number(offlineSnap.lastUpdated || 0) >= lastLocalUpdateTimestamp) {
+            if (offlineSnap && offlineSnap.resetVersion === DB_RESET_VERSION && Number(offlineSnap.lastUpdated || 0) >= lastLocalUpdateTimestamp) {
                 applyCloudPayload(offlineSnap);
+            } else {
+                await saveOfflineDBSnapshot(buildSyncPayloadObject());
             }
 
             hydrateStaticIcons();
@@ -5962,7 +6007,11 @@
             updateStockHealthBar();
             updateDashboardFinancialSummary();
             if (navigator.onLine) {
-                pullFromCloudNow(true);
+                if (localDataDirty) {
+                    await pushToCloudNow();
+                } else {
+                    await pullFromCloudNow(true);
+                }
             } else {
                 updateCloudSyncBadge('offline');
             }
