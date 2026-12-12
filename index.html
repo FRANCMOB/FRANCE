@@ -1371,7 +1371,7 @@
             </div>
         </div>
 
-        <!-- 7. CASH VIEW -->
+        <!-- 7. CASH VIEW (ADMIN ONLY) -->
         <div id="cashView" class="view">
             <div class="form-top-bar">
                 <button class="back-btn" id="backBtnCash" onclick="showView('dashboardView')">➔</button>
@@ -1593,7 +1593,7 @@
             </div>
         </div>
 
-        <!-- 10. WHATSAPP / CHAT VIEW -->
+        <!-- 10. WHATSAPP / CHAT VIEW (ADMIN ONLY) -->
         <div id="whatsappView" class="view">
             <div class="form-top-bar">
                 <button class="back-btn" id="backBtnChat" onclick="showView('dashboardView')">➔</button>
@@ -2997,56 +2997,19 @@
         /* =========================================================
            CORE DATA STATE & JSONBIN-ONLY REALTIME CLOUD SYNC
            ========================================================= */
-        const INITIAL_PRODUCTS = [
-            { barcode: '71923410101', name: 'سەماعاتی بلوتوسی بێ وایەر AirPods Pro 2', category: 'پێداویستی مۆبایل', grade: 'NEW', imei: '', cost: 16000, price: 24000, qty: 18, img: getCategoryDefaultSVG('پێداویستی مۆبایل'), note: 'کوالێتی بەرز و دەنگی ساف' },
-            { barcode: '71923410102', name: 'ئاداپتەر و وایەری شەحنی خێرا 25W Type-C', category: 'پاتری و چارجەر', grade: 'NEW', imei: '', cost: 11000, price: 17000, qty: 24, img: getCategoryDefaultSVG('پاتری و چارجەر'), note: 'ئەسڵی بۆ سامسونگ و ئایفۆن' },
-            { barcode: '71923410103', name: 'کەیسی سلیکۆنی پارێزەر بۆ هەموو مۆدێلەکان', category: 'پێداویستی مۆبایل', grade: 'NEW', imei: '', cost: 2500, price: 6000, qty: 40, img: getCategoryDefaultSVG('پێداویستی مۆبایل'), note: 'ڕەنگاوڕەنگ و نەرم' },
-            { barcode: '71923410104', name: 'پاوەربانکی 10,000mAh شەحنی خێرا', category: 'پاتری و چارجەر', grade: 'NEW', imei: '', cost: 15000, price: 23000, qty: 14, img: getCategoryDefaultSVG('پاتری و چارجەر'), note: 'دوو دەرچەی USB و Type-C' },
-            { barcode: '71923410105', name: 'شاشەپارێزی جامی ئەسڵی Full Glue 9D', category: 'شاشەپارێز و جام', grade: 'NEW', imei: '', cost: 1500, price: 5000, qty: 55, img: getCategoryDefaultSVG('شاشەپارێز و جام'), note: 'دژە شکان و دژە پەنجەمۆر' },
-            { barcode: '71923410106', name: 'شەحنی ناو سەیارە 38W دوو دەرچە (PD + QC)', category: 'پاتری و چارجەر', grade: 'NEW', imei: '', cost: 6500, price: 11000, qty: 20, img: getCategoryDefaultSVG('پاتری و چارجەر'), note: 'شەحنی زۆر خێرا لە ناو سەیارە' },
-            { barcode: '71923410107', name: 'مۆبایل هۆڵدەری ناو سەیارە مەگناتیک 360°', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 4500, price: 9000, qty: 16, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'بۆ داشبۆرد و جامی سەیارە' },
-            { barcode: '71923410108', name: 'کێبڵی شەحنی ئایفۆن Lightning بەهێز 1m', category: 'پاتری و چارجەر', grade: 'NEW', imei: '', cost: 4000, price: 8000, qty: 32, img: getCategoryDefaultSVG('پاتری و چارجەر'), note: 'بەرگەی چەمانەوە دەگرێت' },
-            { barcode: '71923410109', name: 'ئاڵقەی ڕوناکی سێڵفی Ring Light 26cm', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 13000, price: 21000, qty: 9, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'لەگەڵ ستاند و ٣ جۆر ڕوناکی' },
-            { barcode: '71923410110', name: 'میمۆری کارتی 64GB Class 10 خێرا', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 7500, price: 12000, qty: 22, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'بۆ مۆبایل و کامێرا' },
-            { barcode: '71923410111', name: 'فلاش میمۆری 32GB USB 3.0 کانزایی', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 6000, price: 10000, qty: 25, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'خێرایی بەرز لە گواستنەوەی داتا' },
-            { barcode: '71923410112', name: 'سەماعاتی بە وایەری AKG Type-C & 3.5mm', category: 'پێداویستی مۆبایل', grade: 'NEW', imei: '', cost: 5000, price: 9000, qty: 28, img: getCategoryDefaultSVG('پێداویستی مۆبایل'), note: 'مایکرۆفۆنی ساف بۆ پەیوەندی' },
-            { barcode: '71923410113', name: 'ئەداپتەری OTG گۆڕینی Type-C بۆ USB', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 2000, price: 5000, qty: 30, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'بۆ بەستنەوەی فلاش و ماوس بە مۆبایل' },
-            { barcode: '71923410114', name: 'کەیسی ئاوی مۆبایل Waterproof Pouch', category: 'پێداویستی مۆبایل', grade: 'NEW', imei: '', cost: 3000, price: 7000, qty: 19, img: getCategoryDefaultSVG('پێداویستی مۆبایل'), note: 'پارێزگاری تەواو لە ئاو و تۆز' },
-            { barcode: '71923410115', name: 'ترایپۆد و ستاندی مۆبایل بۆ وێنەگرتن', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 8000, price: 14000, qty: 12, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'لەگەڵ کۆنترۆڵی بلوتوس' },
-            { barcode: '71923410116', name: 'فانی ساردکەرەوەی مۆبایل بۆ پەبجی PUBG Cooler', category: 'ئیکسسواراتی گەیمینگ', grade: 'NEW', imei: '', cost: 12000, price: 19000, qty: 15, img: getCategoryDefaultSVG('ئیکسسواراتی گەیمینگ'), note: 'ساردکردنەوەی خێرا بە ڕوناکی RGB' },
-            { barcode: '71923410117', name: 'دەستکێشی پەنجەی گەیمینگ PUBG Finger Sleeves', category: 'ئیکسسواراتی گەیمینگ', grade: 'NEW', imei: '', cost: 1500, price: 4000, qty: 50, img: getCategoryDefaultSVG('ئیکسسواراتی گەیمینگ'), note: 'دژە ئارەقکردنەوە و هەستیاری بەرز' },
-            { barcode: '71923410118', name: 'کاتژمێری زیرەک Smart Watch Ultra Series 9', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 24000, price: 38000, qty: 10, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'پەیوەندی بلوتوس و پێوانەی لێدانی دڵ' },
-            { barcode: '71923410119', name: 'سەماعاتی بلوتوسی گەورە Wireless Headset P9', category: 'پێداویستی مۆبایل', grade: 'NEW', imei: '', cost: 13500, price: 22000, qty: 14, img: getCategoryDefaultSVG('پێداویستی مۆبایل'), note: 'پاتری درێژخایەن و میمۆری کارت' },
-            { barcode: '71923410120', name: 'سپیکەری بلوتوسی بچووک JBL Mini Bass', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 14000, price: 23000, qty: 11, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'دەنگی بەرز و پاتری بەهێز' },
-            { barcode: '71923410121', name: 'پارێزەری لێنزی کامێرای ئایفۆن Camera Lens Ring', category: 'شاشەپارێز و جام', grade: 'NEW', imei: '', cost: 2000, price: 5000, qty: 35, img: getCategoryDefaultSVG('شاشەپارێز و جام'), note: 'بۆ iPhone 13 / 14 / 15 Pro Max' },
-            { barcode: '71923410122', name: 'کێبڵی دەنگی AUX 3.5mm بۆ سەیارە و سپیکەر', category: 'پێداویستی مۆبایل', grade: 'NEW', imei: '', cost: 2000, price: 5000, qty: 26, img: getCategoryDefaultSVG('پێداویستی مۆبایل'), note: 'دەنگی ساف بێ خشەخش' },
-            { barcode: '71923410123', name: 'کیتی پاککەرەوەی شاشە و سەماعات 7-in-1 Cleaning Kit', category: 'ئیکسسوارات', grade: 'NEW', imei: '', cost: 4000, price: 8000, qty: 20, img: getCategoryDefaultSVG('ئیکسسوارات'), note: 'بۆ پاککردنەوەی AirPods و شاشەی مۆبایل' }
-        ];
+        const INITIAL_PRODUCTS = [];
 
         function loadOrInitProducts() {
             const raw = localStorage.getItem('franca_products');
             if (!raw) {
-                localStorage.setItem('franca_products', JSON.stringify(INITIAL_PRODUCTS));
-                return [...INITIAL_PRODUCTS];
+                localStorage.setItem('franca_products', JSON.stringify([]));
+                return [];
             }
             try {
                 const parsed = JSON.parse(raw);
-                if (!Array.isArray(parsed)) return [...INITIAL_PRODUCTS];
-                const existingBarcodes = new Set(parsed.map(p => String(p.barcode)));
-                const deletedBarcodes = new Set(
-                    (JSON.parse(localStorage.getItem('franca_trash')) || []).map(p => String(p.barcode))
-                );
-                let addedAny = false;
-                INITIAL_PRODUCTS.forEach(item => {
-                    if (!existingBarcodes.has(String(item.barcode)) && !deletedBarcodes.has(String(item.barcode))) {
-                        parsed.push({ ...item });
-                        addedAny = true;
-                    }
-                });
-                if (addedAny) localStorage.setItem('franca_products', JSON.stringify(parsed));
-                return parsed;
+                return Array.isArray(parsed) ? parsed : [];
             } catch (e) {
-                return [...INITIAL_PRODUCTS];
+                return [];
             }
         }
 
@@ -3335,7 +3298,7 @@
                     const remoteTs = Number(cloudData.lastUpdated) || 0;
                     const remoteProdsCount = Array.isArray(cloudData.products) ? cloudData.products.length : 0;
 
-                    if (forceOverwrite || remoteTs > lastLocalUpdateTimestamp || (products.length === 0 && remoteProdsCount > 0)) {
+                    if (forceOverwrite || remoteTs > lastLocalUpdateTimestamp) {
                         const applied = applyCloudPayload(cloudData, forceOverwrite);
                         if (applied && !silent) {
                             showToast(currentLang === 'en' ? 'Synced with JSONBin!' : 'هەموو داتاکان لە JSONBin وەرگیرانەوە!', 'success');
@@ -3386,6 +3349,22 @@
                 linkToCopy = `Store Sync Code: ${storeSyncCode}`;
             }
             copyTextToClipboard(linkToCopy);
+        }
+
+        function copyTextToClipboard(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            tempInput.style.position = 'fixed';
+            tempInput.style.opacity = '0';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(currentLang === 'en' ? 'Copied to clipboard!' : 'کۆپی کرا!', 'success');
+            } catch (e) {
+                showToast(currentLang === 'en' ? 'Copy failed' : 'کۆپیکردن سەرکەوتوو نەبوو', 'error');
+            }
+            document.body.removeChild(tempInput);
         }
 
         async function changeStoreSyncRoom() {
@@ -3721,10 +3700,10 @@
                 { id: 'productListView', titleKey: 'cardProdList', icon: 'box', adminOnly: false },
                 { id: 'quickSaleView', titleKey: 'cardQuickSale', icon: 'bolt', adminOnly: false },
                 { id: 'financeView', titleKey: 'cardFinance', icon: 'chart', adminOnly: true },
-                { id: 'cashView', titleKey: 'cardCash', icon: 'wallet', adminOnly: false },
+                { id: 'cashView', titleKey: 'cardCash', icon: 'wallet', adminOnly: true },
                 { id: 'repairView', titleKey: 'cardRepair', icon: 'wrench', adminOnly: false },
                 { id: 'debtView', titleKey: 'cardDebt', icon: 'book', adminOnly: false },
-                { id: 'whatsappView', titleKey: 'cardChat', icon: 'chat', adminOnly: false },
+                { id: 'whatsappView', titleKey: 'cardChat', icon: 'chat', adminOnly: true },
                 { id: 'adminPanelView', titleKey: 'cardAdmin', icon: 'crown', adminOnly: true }
             ];
 
@@ -3742,7 +3721,8 @@
             stopAllCameras();
             closeAllDropdowns();
 
-            if ((viewId === 'addProductView' || viewId === 'adminPanelView' || viewId === 'financeView') && currentRole !== 'admin') {
+            const adminRestrictedViews = ['addProductView', 'adminPanelView', 'financeView', 'cashView', 'whatsappView'];
+            if (adminRestrictedViews.includes(viewId) && currentRole !== 'admin') {
                 playSoundEffect('error');
                 showToast(currentLang === 'en' ? 'Admin access only!' : 'تەنها بەڕێوەبەر دەتوانێت بچێتە ئەم بەشە!', 'error');
                 return;
@@ -4127,7 +4107,7 @@
             if (!addQty || addQty <= 0) return;
 
             products[idx].qty = Number(products[idx].qty) + addQty;
-            logActivity(currentLang === 'en' ? `Restocked ${prod.name} (+${addQty})` : `ڕیستۆک کردنی ${prod.name} (+${addQty})`);
+            logActivity(currentLang === 'en' ? `Restocked ${prod.name} (+${addQty})` : `زیادکردنی دانە بۆ ${prod.name} (+${addQty})`);
             persistAllData();
             updateStockHealthBar();
             renderProducts();
@@ -5631,12 +5611,80 @@
         }
 
         function exportDataBackup() {
-            const dataStr = JSON.stringify(buildSyncPayloadObject(true, 100000), null, 2);
+            const fullAllPagesBackup = {
+                backupVersion: '2.0-ALL-9-PAGES',
+                exportedAt: new Date().toISOString(),
+                storeSyncCode,
+                lastUpdated: lastLocalUpdateTimestamp || Date.now(),
+                page1_auth_and_users: {
+                    adminPassword,
+                    mohamadPassword,
+                    blndPassword,
+                    devicePin: localStorage.getItem('franca_device_pin') || ''
+                },
+                page2_dashboard_and_settings: {
+                    totalVisits,
+                    language: currentLang,
+                    soundEnabled,
+                    hapticEnabled,
+                    lightMode: document.body.classList.contains('light-mode'),
+                    seasonalTheme: localStorage.getItem('franca_season') || '',
+                    wideDesktopMode: document.body.classList.contains('wide-desktop-mode'),
+                    highLegibility: document.body.classList.contains('high-legibility'),
+                    dashboardListMode: document.body.classList.contains('dashboard-list-mode'),
+                    solidBg: document.body.classList.contains('solid-bg')
+                },
+                page3_and_4_inventory: {
+                    products,
+                    trashProducts
+                },
+                page5_and_6_sales_and_finance: {
+                    salesHistory,
+                    monthlyArchive,
+                    heldSaleProduct
+                },
+                page7_cash_safe: {
+                    cashTransactions
+                },
+                page8_repairs: {
+                    repairTickets
+                },
+                page9_debts: {
+                    debtsList
+                },
+                page10_customer_chat: {
+                    sentMessages
+                },
+                page11_admin_panel: {
+                    adminVoiceNotes,
+                    employeeSalaries,
+                    activityLogs
+                },
+                // Flat compatibility keys for seamless restore & sync
+                products,
+                trashProducts,
+                salesHistory,
+                monthlyArchive,
+                cashTransactions,
+                repairTickets,
+                debtsList,
+                sentMessages,
+                adminVoiceNotes,
+                employeeSalaries,
+                activityLogs,
+                totalVisits,
+                adminPassword,
+                mohamadPassword,
+                blndPassword
+            };
+
+            const dataStr = JSON.stringify(fullAllPagesBackup, null, 2);
             const blob = new Blob([dataStr], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `FRANCA_MOBILE_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+            a.download = `FRANCA_MOBILE_ALL_9_PAGES_${new Date().toISOString().slice(0, 10)}.json`;
             a.click();
+            showToast(currentLang === 'en' ? 'Full 9-page backup downloaded!' : 'باکەپی تەواوی هەر ٩ بەشەکە دابەزێنرا!', 'success');
         }
 
         function importDataBackup(e) {
@@ -5646,9 +5694,30 @@
             reader.onload = (ev) => {
                 try {
                     const parsed = JSON.parse(ev.target.result);
-                    applyCloudPayload(parsed, true);
+                    const normalized = {
+                        ...parsed,
+                        products: parsed.products || parsed.page3_and_4_inventory?.products || [],
+                        trashProducts: parsed.trashProducts || parsed.page3_and_4_inventory?.trashProducts || [],
+                        salesHistory: parsed.salesHistory || parsed.page5_and_6_sales_and_finance?.salesHistory || [],
+                        monthlyArchive: parsed.monthlyArchive || parsed.page5_and_6_sales_and_finance?.monthlyArchive || [],
+                        cashTransactions: parsed.cashTransactions || parsed.page7_cash_safe?.cashTransactions || [],
+                        repairTickets: parsed.repairTickets || parsed.page8_repairs?.repairTickets || [],
+                        debtsList: parsed.debtsList || parsed.page9_debts?.debtsList || [],
+                        sentMessages: parsed.sentMessages || parsed.page10_customer_chat?.sentMessages || [],
+                        adminVoiceNotes: parsed.adminVoiceNotes || parsed.page11_admin_panel?.adminVoiceNotes || [],
+                        employeeSalaries: parsed.employeeSalaries || parsed.page11_admin_panel?.employeeSalaries || [],
+                        activityLogs: parsed.activityLogs || parsed.page11_admin_panel?.activityLogs || [],
+                        totalVisits: parsed.totalVisits || parsed.page2_dashboard_and_settings?.totalVisits || totalVisits,
+                        adminPassword: parsed.adminPassword || parsed.page1_auth_and_users?.adminPassword || adminPassword,
+                        mohamadPassword: parsed.mohamadPassword || parsed.page1_auth_and_users?.mohamadPassword || mohamadPassword,
+                        blndPassword: parsed.blndPassword || parsed.page1_auth_and_users?.blndPassword || blndPassword
+                    };
+                    if (parsed.page1_auth_and_users?.devicePin) {
+                        localStorage.setItem('franca_device_pin', parsed.page1_auth_and_users.devicePin);
+                    }
+                    applyCloudPayload(normalized, true);
                     persistAllData();
-                    showToast(currentLang === 'en' ? 'Backup restored & synced to JSONBin!' : 'باکەپ گەڕێندرایەوە و خرایە سەر JSONBin!', 'success');
+                    showToast(currentLang === 'en' ? 'All 9 pages restored & synced!' : 'هەموو زانیارییەکانی هەر ٩ بەشەکە گەڕێندرانەوە!', 'success');
                 } catch (err) {
                     showToast(currentLang === 'en' ? 'Invalid backup file' : 'فایلی باکەپ هەڵەیە', 'error');
                 }
@@ -5716,28 +5785,17 @@
         }
 
         function syncAllInitialProductsNow() {
-            const existing = new Set(products.map(p => String(p.barcode)));
-            let added = 0;
-            INITIAL_PRODUCTS.forEach(item => {
-                if (!existing.has(String(item.barcode))) {
-                    products.push({ ...item });
-                    added++;
-                }
-            });
-            persistAllData();
-            updateStockHealthBar();
-            renderAdminPanel();
-            showToast(currentLang === 'en' ? `Restored ${added} initial products!` : `${added} کاڵای سەرەتایی گەڕێندرانەوە!`, 'success');
+            showToast(currentLang === 'en' ? 'Auto-products are disabled. Only your manually added products are stored.' : 'زیادکردنی کاڵای ئۆتۆماتیکی ڕاگیراوە؛ تەنها کاڵاکانی خۆت لێرەن.', 'warning');
         }
 
         async function emergencyResetToInitial() {
-            if (!await customConfirm(currentLang === 'en' ? 'Reset store products to initial state?' : 'هەموو کاڵاکان بگەڕێنرێنەوە بۆ باری سەرەتایی؟')) return;
+            if (!await customConfirm(currentLang === 'en' ? 'Clear all products and reset store to empty state?' : 'هەموو کاڵاکان بسڕێنەوە و ستۆر بەتاڵ بکرێتەوە؟')) return;
             trashProducts = [];
-            products = INITIAL_PRODUCTS.map(p => ({ ...p }));
+            products = [];
             persistAllData();
             updateStockHealthBar();
             renderAdminPanel();
-            showToast(currentLang === 'en' ? 'Store reset to initial catalog!' : 'ستۆر گەڕایەوە باری سەرەتایی!', 'success');
+            showToast(currentLang === 'en' ? 'Store cleared to empty state!' : 'ستۆر بەتاڵ کرایەوە!', 'success');
         }
 
         function renderAdminActivityLogs() {
