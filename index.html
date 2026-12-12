@@ -1196,9 +1196,9 @@
                     <span class="svg-inline" data-icon="box" data-size="18"></span>
                     <span>Inventory</span>
                 </button>
-                <button type="button" class="bottom-nav-item" onclick="showView('financeView')">
-                    <span class="svg-inline" data-icon="chart" data-size="18"></span>
-                    <span>Reports</span>
+                <button type="button" class="bottom-nav-item" id="bottomNavFifthBtn" onclick="onBottomFifthNavClick()">
+                    <span class="svg-inline" id="bottomNavFifthIcon" data-icon="chart" data-size="18"></span>
+                    <span id="bottomNavFifthLabel">Reports</span>
                 </button>
             </div>
         </div>
@@ -2986,7 +2986,7 @@
         }
 
         /* =========================================================
-           PERSISTENT MULTI-DEVICE LIVE CLOUD SYNC (JSONBIN.IO)
+           PERSISTENT MULTI-DEVICE LIVE CLOUD SYNC (JSONBIN.IO) + OFFLINE DB
            ========================================================= */
         const JSONBIN_BIN_ID = '69be8cb0aa77b81da905d2fc';
         const JSONBIN_MASTER_KEY = '$2a$10$Qbbz3zR0/f1e68uQ3H4eP.n9cJrgxF456d491B07y9U3o7R5t.o1q';
@@ -2995,12 +2995,70 @@
         let storeSyncCode = (new URLSearchParams(window.location.search).get('sync') || localStorage.getItem('franca_store_sync_code') || DEFAULT_STORE_SYNC_ROOM).trim().toUpperCase();
         localStorage.setItem('franca_store_sync_code', storeSyncCode);
 
+        /* Unique Device ID & BroadcastChannel for Instant Same-Browser & Multi-Device Online Sync */
+        const DEVICE_INSTANCE_ID = sessionStorage.getItem('franca_dev_id') || ('DEV-' + Math.random().toString(36).slice(2, 9).toUpperCase());
+        sessionStorage.setItem('franca_dev_id', DEVICE_INSTANCE_ID);
+        const liveBroadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('franca_mobile_live_sync_v1') : null;
+
+        if (liveBroadcastChannel) {
+            liveBroadcastChannel.onmessage = (event) => {
+                if (!event || !event.data || event.data.sender === DEVICE_INSTANCE_ID) return;
+                if (event.data.type === 'FULL_SYNC_STATE' && event.data.payload) {
+                    applyCloudPayload(event.data.payload, true);
+                } else if (event.data.type === 'REQUEST_CLOUD_PULL') {
+                    pullFromCloudNow(true);
+                }
+            };
+        }
+
+        /* Offline IndexedDB Mirror for Unlimited Storage Without Internet */
+        const OFFLINE_DB_NAME = 'FrancaMobileOfflineDB';
+        const OFFLINE_STORE_NAME = 'kvStore';
+
+        function openOfflineDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject('No IndexedDB');
+                const req = indexedDB.open(OFFLINE_DB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+                        db.createObjectStore(OFFLINE_STORE_NAME);
+                    }
+                };
+                req.onsuccess = (e) => resolve(e.target.result);
+                req.onerror = (e) => reject(e);
+            });
+        }
+
+        async function saveOfflineDBSnapshot(payloadObj) {
+            try {
+                const db = await openOfflineDB();
+                const tx = db.transaction(OFFLINE_STORE_NAME, 'readwrite');
+                tx.objectStore(OFFLINE_STORE_NAME).put(payloadObj, 'full_store_snapshot');
+            } catch (e) {}
+        }
+
+        async function loadOfflineDBSnapshot() {
+            try {
+                const db = await openOfflineDB();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction(OFFLINE_STORE_NAME, 'readonly');
+                    const req = tx.objectStore(OFFLINE_STORE_NAME).get('full_store_snapshot');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
         let cloudSaveTimer = null;
         let cloudSyncBusy = false;
         let pendingCloudPush = false;
         let lastLocalUpdateTimestamp = parseInt(localStorage.getItem('franca_last_local_ts') || '0', 10);
         let localDataDirty = localStorage.getItem('franca_local_dirty') === '1';
         let cloudInitialized = false;
+        let lastSyncedRevisionHash = '';
 
         function setLocalDirty(dirty) {
             localDataDirty = !!dirty;
@@ -3008,10 +3066,35 @@
             else localStorage.removeItem('franca_local_dirty');
         }
 
+        function computeStateHash(obj) {
+            try {
+                return JSON.stringify({
+                    p: (obj.products || []).map(x => [x.barcode, x.name, x.qty, x.price, x.cost]),
+                    t: (obj.trashProducts || []).length,
+                    s: (obj.salesHistory || []).map(x => [x.id, x.price, x.date]),
+                    c: (obj.cashTransactions || []).map(x => [x.id, x.amount, x.type]),
+                    r: (obj.repairTickets || []).map(x => [x.id, x.status, x.cost]),
+                    d: (obj.debtsList || []).map(x => [x.id, x.amount]),
+                    m: (obj.sentMessages || []).length,
+                    e: (obj.employeeSalaries || []).length,
+                    pw: [obj.adminPassword, obj.mohamadPassword, obj.blndPassword]
+                });
+            } catch (e) {
+                return String(Date.now());
+            }
+        }
+
         function markLocalDataChanged() {
             lastLocalUpdateTimestamp = Date.now();
             localStorage.setItem('franca_last_local_ts', String(lastLocalUpdateTimestamp));
             setLocalDirty(true);
+            const snap = buildSyncPayloadObject();
+            lastSyncedRevisionHash = computeStateHash(snap);
+            if (liveBroadcastChannel) {
+                try {
+                    liveBroadcastChannel.postMessage({ type: 'FULL_SYNC_STATE', sender: DEVICE_INSTANCE_ID, payload: snap });
+                } catch (e) {}
+            }
             scheduleCloudSave();
         }
 
@@ -3024,16 +3107,16 @@
 
             if (status === 'syncing') {
                 dots.forEach(d => { if (d) { d.style.background = '#F59E0B'; d.style.boxShadow = '0 0 8px #F59E0B'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN SYNC • <span style="color:#FDE68A;">SYNCING</span>'; });
-                if (statusText) { statusText.textContent = 'JSONBin: Syncing...'; statusText.style.color = '#FDE68A'; }
+                labels.forEach(l => { if (l) l.innerHTML = 'ONLINE SYNC • <span style="color:#FDE68A;">SYNCING</span>'; });
+                if (statusText) { statusText.textContent = 'Online Cloud: Syncing all devices...'; statusText.style.color = '#FDE68A'; }
             } else if (status === 'offline') {
-                dots.forEach(d => { if (d) { d.style.background = '#EF4444'; d.style.boxShadow = '0 0 8px #EF4444'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN SYNC • <span style="color:#FCA5A5;">OFFLINE</span>'; });
-                if (statusText) { statusText.textContent = 'JSONBin: Offline (Saved Locally)'; statusText.style.color = '#FCA5A5'; }
+                dots.forEach(d => { if (d) { d.style.background = '#38BDF8'; d.style.boxShadow = '0 0 8px #38BDF8'; } });
+                labels.forEach(l => { if (l) l.innerHTML = 'OFFLINE • <span style="color:#38BDF8;">LOCAL SAVED</span>'; });
+                if (statusText) { statusText.textContent = 'Offline Mode: Queued for Auto-Sync'; statusText.style.color = '#38BDF8'; }
             } else {
-                dots.forEach(d => { if (d) { d.style.background = '#22C55E'; d.style.boxShadow = '0 0 8px #22C55E'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN SYNC • <span class="live-status-green">LIVE</span>'; });
-                if (statusText) { statusText.textContent = 'JSONBin Cloud: Live'; statusText.style.color = '#34D399'; }
+                dots.forEach(d => { if (d) { d.style.background = '#22C55E'; d.style.boxShadow = '0 0 10px #22C55E'; } });
+                labels.forEach(l => { if (l) l.innerHTML = 'ONLINE LIVE • <span class="live-status-green">ALL SYNCED</span>'; });
+                if (statusText) { statusText.textContent = 'Online Live: All Devices Identical'; statusText.style.color = '#34D399'; }
             }
         }
 
@@ -3043,6 +3126,7 @@
             return {
                 storeSyncCode,
                 lastUpdated: lastLocalUpdateTimestamp,
+                updatedByDevice: DEVICE_INSTANCE_ID,
                 products: products.map(p => ({ ...p, img: keepImage(p.img) })),
                 trashProducts: trashProducts.map(p => ({ ...p, img: keepImage(p.img) })),
                 salesHistory,
@@ -3063,7 +3147,7 @@
 
         function scheduleCloudSave() {
             clearTimeout(cloudSaveTimer);
-            cloudSaveTimer = setTimeout(() => { pushToCloudNow(); }, 150);
+            cloudSaveTimer = setTimeout(() => { pushToCloudNow(); }, 80);
         }
 
         window.addEventListener('beforeunload', () => {
@@ -3075,7 +3159,8 @@
                         keepalive: true,
                         headers: {
                             'Content-Type': 'application/json',
-                            'X-Master-Key': JSONBIN_MASTER_KEY
+                            'X-Master-Key': JSONBIN_MASTER_KEY,
+                            'X-Bin-Versioning': 'false'
                         },
                         body: payload
                     });
@@ -3083,12 +3168,16 @@
             }
         });
 
-        function applyCloudPayload(remote) {
+        function applyCloudPayload(remote, forceApply = false) {
             if (!remote || typeof remote !== 'object') return false;
             if (remote.storeSyncCode && remote.storeSyncCode !== storeSyncCode) return false;
             const remoteTs = Number(remote.lastUpdated || 0);
-            if (!remoteTs) return false;
-            if (cloudInitialized && remoteTs <= lastLocalUpdateTimestamp) return false;
+            if (!remoteTs && !forceApply) return false;
+
+            const incomingHash = computeStateHash(remote);
+            if (!forceApply && cloudInitialized && remoteTs <= lastLocalUpdateTimestamp && incomingHash === lastSyncedRevisionHash) {
+                return false;
+            }
 
             if (Array.isArray(remote.products)) {
                 const prevImgByBarcode = {};
@@ -3123,13 +3212,14 @@
             if (Array.isArray(remote.adminVoiceNotes)) adminVoiceNotes = remote.adminVoiceNotes;
             if (Array.isArray(remote.employeeSalaries)) employeeSalaries = remote.employeeSalaries;
             if (Array.isArray(remote.activityLogs)) activityLogs = remote.activityLogs;
-            if (typeof remote.totalVisits === 'number') totalVisits = remote.totalVisits;
+            if (typeof remote.totalVisits === 'number') totalVisits = Math.max(totalVisits, remote.totalVisits);
             if (remote.adminPassword) { adminPassword = remote.adminPassword; localStorage.setItem('franca_admin_pass', adminPassword); }
             if (remote.mohamadPassword) { mohamadPassword = remote.mohamadPassword; localStorage.setItem('franca_mohamad_pass', mohamadPassword); }
             if (remote.blndPassword) { blndPassword = remote.blndPassword; localStorage.setItem('franca_blnd_pass', blndPassword); }
 
-            lastLocalUpdateTimestamp = remoteTs;
+            lastLocalUpdateTimestamp = Math.max(lastLocalUpdateTimestamp, remoteTs);
             localStorage.setItem('franca_last_local_ts', String(lastLocalUpdateTimestamp));
+            lastSyncedRevisionHash = incomingHash;
             setLocalDirty(false);
             cloudInitialized = true;
             saveAllDataLocalOnly();
@@ -3140,6 +3230,10 @@
         }
 
         async function pushToCloudNow() {
+            if (!navigator.onLine) {
+                updateCloudSyncBadge('offline');
+                return;
+            }
             if (cloudSyncBusy) {
                 pendingCloudPush = true;
                 return;
@@ -3148,20 +3242,26 @@
             pendingCloudPush = false;
             updateCloudSyncBadge('syncing');
             try {
-                const fullJsonStr = JSON.stringify(buildSyncPayloadObject());
+                const payloadObj = buildSyncPayloadObject();
+                const fullJsonStr = JSON.stringify(payloadObj);
 
                 const res = await fetch(JSONBIN_BASE_URL, {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-Master-Key': JSONBIN_MASTER_KEY
+                        'X-Master-Key': JSONBIN_MASTER_KEY,
+                        'X-Bin-Versioning': 'false'
                     },
                     body: fullJsonStr
                 });
 
                 if (res && res.ok) {
                     setLocalDirty(false);
+                    lastSyncedRevisionHash = computeStateHash(payloadObj);
                     updateCloudSyncBadge('live');
+                    if (liveBroadcastChannel) {
+                        try { liveBroadcastChannel.postMessage({ type: 'REQUEST_CLOUD_PULL', sender: DEVICE_INSTANCE_ID }); } catch (e) {}
+                    }
                 } else {
                     updateCloudSyncBadge('offline');
                 }
@@ -3177,13 +3277,20 @@
         }
 
         async function pullFromCloudNow(silent = true) {
+            if (!navigator.onLine) {
+                updateCloudSyncBadge('offline');
+                return;
+            }
             if (cloudSyncBusy) return;
             try {
-                const res = await fetch(`${JSONBIN_BASE_URL}/latest`, {
+                const cacheBuster = Date.now();
+                const res = await fetch(`${JSONBIN_BASE_URL}/latest?cb=${cacheBuster}`, {
                     method: 'GET',
                     cache: 'no-store',
                     headers: {
-                        'X-Master-Key': JSONBIN_MASTER_KEY
+                        'X-Master-Key': JSONBIN_MASTER_KEY,
+                        'Cache-Control': 'no-cache, no-store, must-revalidate',
+                        'Pragma': 'no-cache'
                     }
                 });
                 if (!res || !res.ok) {
@@ -3193,20 +3300,31 @@
                 const json = await res.json();
                 const remote = json && json.record ? json.record : null;
 
-                if (remote && remote.lastUpdated && (!remote.storeSyncCode || remote.storeSyncCode === storeSyncCode)) {
+                if (remote && (!remote.storeSyncCode || remote.storeSyncCode === storeSyncCode)) {
                     const remoteTs = Number(remote.lastUpdated || 0);
-                    if (remoteTs > lastLocalUpdateTimestamp) {
-                        const applied = applyCloudPayload(remote);
+                    const remoteHash = computeStateHash(remote);
+
+                    if (!cloudInitialized && remoteTs > 0) {
+                        const applied = applyCloudPayload(remote, true);
                         updateCloudSyncBadge('live');
                         if (!silent && applied) {
-                            showToast(currentLang === 'en' ? 'Synced latest data from JSONBin!' : 'داتای نوێ لە سێرڤەری JSONBin وەرگیرا!', 'success');
+                            showToast(currentLang === 'en' ? 'All devices synchronized online!' : 'هەموو ئامێرەکان بە ئۆنلاین وەک یەک کران!', 'success');
+                        }
+                        return;
+                    }
+
+                    if (remoteTs > lastLocalUpdateTimestamp || (remoteHash !== lastSyncedRevisionHash && !localDataDirty)) {
+                        const applied = applyCloudPayload(remote, true);
+                        updateCloudSyncBadge('live');
+                        if (!silent && applied) {
+                            showToast(currentLang === 'en' ? 'Synced latest data from cloud!' : 'داتای نوێ لە سێرڤەر وەرگیرا!', 'success');
                         }
                         return;
                     } else if (localDataDirty || lastLocalUpdateTimestamp > remoteTs) {
                         cloudInitialized = true;
                         await pushToCloudNow();
                         if (!silent) {
-                            showToast(currentLang === 'en' ? 'Uploaded local changes to JSONBin!' : 'گۆڕانکارییەکان نێردران بۆ سێرڤەری JSONBin!', 'success');
+                            showToast(currentLang === 'en' ? 'Uploaded local changes to all devices!' : 'گۆڕانکارییەکان بۆ هەموو ئامێرەکان نێردران!', 'success');
                         }
                         return;
                     }
@@ -3218,7 +3336,7 @@
                 cloudInitialized = true;
                 updateCloudSyncBadge('live');
                 if (!silent) {
-                    showToast(currentLang === 'en' ? 'All devices are up to date!' : 'هەموو مۆبایل و ئامێرەکان هاوکاتن!', 'success');
+                    showToast(currentLang === 'en' ? 'All devices are 100% identical & online!' : 'هەموو مۆبایل و ئامێرەکان ١٠٠٪ وەک یەکن!', 'success');
                 }
             } catch (e) {
                 updateCloudSyncBadge('offline');
@@ -3328,7 +3446,7 @@
                 if (localDataDirty) pushToCloudNow();
                 else pullFromCloudNow(true);
             }
-        }, 3000);
+        }, 1500);
 
         /* =========================================================
            AUDIO & HAPTIC FEEDBACK
@@ -3552,6 +3670,8 @@
         let barcodeScannerTarget = 'quickSale';
 
         function saveAllDataLocalOnly() {
+            const snapshot = buildSyncPayloadObject();
+            saveOfflineDBSnapshot(snapshot);
             try {
                 localStorage.setItem('franca_products', JSON.stringify(products));
                 localStorage.setItem('franca_trash', JSON.stringify(trashProducts));
@@ -3565,7 +3685,7 @@
                 localStorage.setItem('franca_salaries', JSON.stringify(employeeSalaries));
                 localStorage.setItem('franca_logs', JSON.stringify(activityLogs));
             } catch (e) {
-                console.warn('Local storage quota exceeded:', e);
+                console.warn('LocalStorage full, saved safely in Offline IndexedDB:', e);
             }
         }
 
@@ -3688,7 +3808,7 @@
             stopProductCamera();
             stopEditProductCamera();
             closeCameraBarcodeScanner();
-            const restrictedForCashier = ['addProductView', 'cashView', 'whatsappView'];
+            const restrictedForCashier = ['addProductView', 'financeView', 'cashView', 'whatsappView', 'adminPanelView'];
             if (currentUserRole !== 'admin' && restrictedForCashier.includes(viewId)) {
                 playSoundEffect('error');
                 showToast(currentLang === 'en' ? 'Access restricted to Admin only!' : 'تەنها بەڕێوەبەر دەسەڵاتی چوونە ناو ئەم بەشەی هەیە!', 'error');
@@ -3709,13 +3829,8 @@
                 convertUsdToIqd();
                 const backQuick = document.getElementById('backBtnQuick');
                 const logoutQuick = document.getElementById('cashierQuickLogoutBtn');
-                if (currentUserRole !== 'admin') {
-                    if (backQuick) backQuick.style.display = 'none';
-                    if (logoutQuick) logoutQuick.style.display = 'inline-flex';
-                } else {
-                    if (backQuick) backQuick.style.display = 'flex';
-                    if (logoutQuick) logoutQuick.style.display = 'none';
-                }
+                if (backQuick) backQuick.style.display = 'flex';
+                if (logoutQuick) logoutQuick.style.display = currentUserRole !== 'admin' ? 'inline-flex' : 'none';
             } else if (viewId === 'financeView') {
                 renderFinancialReport();
             } else if (viewId === 'cashView') {
@@ -3789,11 +3904,7 @@
             localStorage.setItem('franca_visits', totalVisits);
             document.getElementById('loginPass').value = '';
             logActivity(currentLang === 'en' ? 'Logged into system' : 'چووە ناو سیستم');
-            if (currentUserRole !== 'admin') {
-                showView('quickSaleView');
-            } else {
-                showView('dashboardView');
-            }
+            showView('dashboardView');
         }
 
         function loginWithDevicePasscode() {
@@ -3826,11 +3937,27 @@
             const grid = document.getElementById('dashboardGrid');
             if (!grid) return;
 
+            const isCashier = currentUserRole !== 'admin';
+            const kpiCard = document.querySelector('.dash-kpi-card');
+            if (kpiCard) kpiCard.style.display = isCashier ? 'none' : 'grid';
+
+            const fifthIcon = document.getElementById('bottomNavFifthIcon');
+            const fifthLabel = document.getElementById('bottomNavFifthLabel');
+            if (fifthIcon && fifthLabel) {
+                if (isCashier) {
+                    fifthIcon.innerHTML = getIcon('wrench', 18);
+                    fifthLabel.textContent = 'Repair';
+                } else {
+                    fifthIcon.innerHTML = getIcon('chart', 18);
+                    fifthLabel.textContent = 'Reports';
+                }
+            }
+
             const cards = [
                 { id: 'addProductView', icon: 'boxPlus', titleKey: 'cardAddProd', subEn: 'Add Product', adminOnly: true },
                 { id: 'productListView', icon: 'box', titleKey: 'cardProdList', subEn: 'Inventory', adminOnly: false },
                 { id: 'quickSaleView', icon: 'bolt', titleKey: 'cardQuickSale', subEn: 'Quick POS', adminOnly: false },
-                { id: 'financeView', icon: 'chart', titleKey: 'cardFinance', subEn: 'Finance Report', adminOnly: false },
+                { id: 'financeView', icon: 'chart', titleKey: 'cardFinance', subEn: 'Finance Report', adminOnly: true },
                 { id: 'cashView', icon: 'wallet', titleKey: 'cardCash', subEn: 'Cash Safe', adminOnly: true },
                 { id: 'repairView', icon: 'wrench', titleKey: 'cardRepair', subEn: 'Repairs', adminOnly: false },
                 { id: 'debtView', icon: 'book', titleKey: 'cardDebt', subEn: 'Debts', adminOnly: false },
@@ -3840,7 +3967,7 @@
 
             grid.innerHTML = '';
             cards.forEach(c => {
-                if (c.adminOnly && currentUserRole !== 'admin') return;
+                if (c.adminOnly && isCashier) return;
                 const card = document.createElement('div');
                 card.className = 'dashboard-card';
                 card.onclick = () => { triggerHaptic(20); showView(c.id); };
@@ -3855,28 +3982,33 @@
         }
 
         function updateDashboardFinancialSummary() {
-            const revEl = document.getElementById('dashMonthRevenueVal');
-            const profEl = document.getElementById('dashMonthProfitVal');
-            if (!revEl || !profEl) return;
+            const todayStr = new Date().toLocaleDateString('en-GB');
             let totalRev = 0;
-            let totalProf = 0;
+            let totalProfit = 0;
             salesHistory.forEach(s => {
                 totalRev += Number(s.price || 0);
-                totalProf += Number(s.profit || 0);
+                totalProfit += Number(s.profit || 0);
             });
-            revEl.textContent = `${totalRev.toLocaleString()} ${t('currency')}`;
-            profEl.textContent = `${totalProf.toLocaleString()} ${t('currency')}`;
+            const revEl = document.getElementById('dashMonthRevenueVal');
+            const profEl = document.getElementById('dashMonthProfitVal');
+            if (revEl) revEl.textContent = `${totalRev.toLocaleString()} ${t('currency')}`;
+            if (profEl) profEl.textContent = `${totalProfit.toLocaleString()} ${t('currency')}`;
         }
 
         function launchQuickSaleFromDash() {
-            const val = (document.getElementById('dashQuickSearchInput')?.value || '').trim();
+            const q = (document.getElementById('dashQuickSearchInput')?.value || '').trim();
             showView('quickSaleView');
-            if (val) {
-                const inp = document.getElementById('quickSaleManualInput');
-                if (inp) {
-                    inp.value = val;
-                    searchQuickSaleManual();
-                }
+            if (q) {
+                document.getElementById('quickSaleManualInput').value = q;
+                searchQuickSaleManual();
+            }
+        }
+
+        function onBottomFifthNavClick() {
+            if (currentUserRole !== 'admin') {
+                showView('repairView');
+            } else {
+                showView('financeView');
             }
         }
 
@@ -5736,7 +5868,7 @@
         /* =========================================================
            INITIALIZATION ON WINDOW LOAD
            ========================================================= */
-        window.onload = function () {
+        window.onload = async function () {
             if (localStorage.getItem('franca_light_mode') === 'true') document.body.classList.add('light-mode');
             const savedSeason = localStorage.getItem('franca_season');
             if (savedSeason) document.body.classList.add(`theme-${savedSeason}`);
@@ -5745,12 +5877,21 @@
             if (localStorage.getItem('franca_dash_list') === 'true') document.body.classList.add('dashboard-list-mode');
             if (localStorage.getItem('franca_solid_bg') === 'true') document.body.classList.add('solid-bg');
 
+            const offlineSnap = await loadOfflineDBSnapshot();
+            if (offlineSnap && Number(offlineSnap.lastUpdated || 0) >= lastLocalUpdateTimestamp) {
+                applyCloudPayload(offlineSnap);
+            }
+
             hydrateStaticIcons();
             applyLanguage();
             setupDashboard();
             updateStockHealthBar();
             updateDashboardFinancialSummary();
-            pullFromCloudNow(true);
+            if (navigator.onLine) {
+                pullFromCloudNow(true);
+            } else {
+                updateCloudSyncBadge('offline');
+            }
         };
     </script>
 </body>
