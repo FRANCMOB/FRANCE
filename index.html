@@ -1149,18 +1149,16 @@
                     </div>
                 </div>
 
-                <!-- Quick Sale Inline Search & Equalizer Card -->
+                <!-- Quick Sale Bar -->
                 <div class="dash-quicksale-card">
-                    <div style="flex:1; min-width:0;">
-                        <div style="display:flex; align-items:center; gap:6px; font-size:0.8em; font-weight:800;">
-                            <span style="color:var(--text-gold); font-family:'Plus Jakarta Sans',sans-serif;">QUICK SALE •</span>
-                            <span style="color:var(--text-main);" data-i18n="cardQuickSale">فرۆشتنی خێرا</span>
-                            <span style="color:var(--text-secondary); font-size:0.85em;">(POS)</span>
-                        </div>
+                    <div style="flex:1;">
+                        <div style="font-size:0.8em; font-weight:800; color:var(--text-gold);" data-i18n="cardQuickSale">فرۆشتنی خێرا</div>
                         <div class="dash-qs-input-wrap">
-                            <span class="svg-inline" data-icon="search" data-size="14" style="color:var(--text-gold); cursor:pointer;" onclick="launchQuickSaleFromDash()"></span>
-                            <input type="text" id="dashQuickSearchInput" data-i18n-placeholder="barcodePlaceholder" placeholder="بارکۆد بنووسە یان سکان بکە..." onkeydown="if(event.key==='Enter'){ launchQuickSaleFromDash(); }">
-                            <span class="svg-inline" data-icon="barcode" data-size="16" style="color:var(--text-gold); cursor:pointer;" onclick="openCameraBarcodeScanner('dashQuick')"></span>
+                            <input type="text" id="dashQuickSearchInput" data-i18n-placeholder="searchPlaceholder" placeholder="گەڕان بەدوای ناو یان بارکۆد..." onkeydown="if(event.key==='Enter'){ launchQuickSaleFromDash(); }">
+                            <button type="button" onclick="openCameraBarcodeScanner('dashQuick')" style="background:none; border:none; color:#FDE68A; cursor:pointer; display:flex; align-items:center;">
+                                <span class="svg-inline" data-icon="camera" data-size="16"></span>
+                            </button>
+                            <button type="button" onclick="launchQuickSaleFromDash()" style="background:var(--primary); color:#091124; border:none; border-radius:7px; padding:4px 9px; font-weight:800; font-size:0.75em; cursor:pointer;" data-i18n="searchBtn">گەڕان</button>
                         </div>
                     </div>
                     <div class="gold-bars-graphic" onclick="showView('financeView')" style="cursor:pointer;" title="Analytics">
@@ -1896,6 +1894,11 @@
                 <div class="stat-box admin-panel-box" style="border-color: rgba(16, 185, 129, 0.55);">
                     <h4 style="margin: 0 0 6px 0; color: var(--text-success);" data-i18n="multiDeviceSyncTitle">بەستنەوەی مۆبایلەکان (JSONBin Cloud Sync)</h4>
                     <p style="margin: 0 0 8px 0; font-size: 0.78em; color: var(--text-secondary);" data-i18n="multiDeviceSyncDesc">هەموو مۆبایل و براوزەرەکان (Chrome, Safari, Edge, Vercel, Home Screen) ڕاستەوخۆ بە سێرڤەری JSONBin بەستراونەتەوە.</p>
+                    <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">
+                        <input type="text" id="adminJsonBinIdInput" class="form-input en-num" placeholder="JSONBin Bin ID (69be8cb0...)" dir="ltr">
+                        <input type="password" id="adminJsonBinKeyInput" class="form-input en-num" placeholder="JSONBin X-Master-Key ($2a$10$...)" dir="ltr">
+                        <button type="button" onclick="saveCustomJsonBinApi()" class="submit-btn" style="padding: 8px; font-size: 0.8em; background: linear-gradient(135deg, #059669, #10B981); color: #fff;">پاشەکەوتکردنی JSONBin API و پشکنینی پەیوەندی</button>
+                    </div>
                     <div style="display:flex; align-items:center; justify-content:space-between; background:rgba(26,5,9,0.75); padding:8px 12px; border-radius:10px; border:1px solid var(--border); margin-bottom:8px;">
                         <span style="font-size:0.8em; color:var(--text-secondary);" data-i18n="storeSyncCodeLabel">کۆدی هاوبەشی دوکان:</span>
                         <b id="adminSyncCodeDisplay" class="en-num" style="color:var(--text-gold); font-size:0.95em;">FRANCA-MOBILE-GLOBAL</b>
@@ -2988,27 +2991,47 @@
         /* =========================================================
            PERSISTENT MULTI-DEVICE LIVE CLOUD SYNC (JSONBIN.IO) + OFFLINE DB
            ========================================================= */
-        const JSONBIN_BIN_ID = '69be8cb0aa77b81da905d2fc';
-        const JSONBIN_MASTER_KEY = '$2a$10$Qbbz3zR0/f1e68uQ3H4eP.n9cJrgxF456d491B07y9U3o7R5t.o1q';
-        const JSONBIN_BASE_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+        const DEFAULT_JSONBIN_BIN_ID = '69be8cb0aa77b81da905d2fc';
+        const DEFAULT_JSONBIN_MASTER_KEY = '$2a$10$Qbbz3zR0/f1e68uQ3H4eP.n9cJrgxF456d491B07y9U3o7R5t.o1q';
+        let JSONBIN_BIN_ID = localStorage.getItem('franca_jsonbin_id') || DEFAULT_JSONBIN_BIN_ID;
+        let JSONBIN_MASTER_KEY = localStorage.getItem('franca_jsonbin_key') || DEFAULT_JSONBIN_MASTER_KEY;
+        function getJsonBinUrl() { return `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`; }
         const DEFAULT_STORE_SYNC_ROOM = 'FRANCA-MOBILE-GLOBAL';
         let storeSyncCode = (new URLSearchParams(window.location.search).get('sync') || localStorage.getItem('franca_store_sync_code') || DEFAULT_STORE_SYNC_ROOM).trim().toUpperCase();
         localStorage.setItem('franca_store_sync_code', storeSyncCode);
 
-        /* Unique Device ID & BroadcastChannel for Instant Same-Browser & Multi-Device Online Sync */
-        const DEVICE_INSTANCE_ID = sessionStorage.getItem('franca_dev_id') || ('DEV-' + Math.random().toString(36).slice(2, 9).toUpperCase());
-        sessionStorage.setItem('franca_dev_id', DEVICE_INSTANCE_ID);
-        const liveBroadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('franca_mobile_live_sync_v1') : null;
+        const DEVICE_INSTANCE_ID = localStorage.getItem('franca_device_id') || ('DEV-' + Math.random().toString(36).slice(2, 10));
+        localStorage.setItem('franca_device_id', DEVICE_INSTANCE_ID);
+        let liveBroadcastChannel = null;
+        try {
+            if ('BroadcastChannel' in window) {
+                liveBroadcastChannel = new BroadcastChannel('franca_mobile_live_sync');
+                liveBroadcastChannel.onmessage = (ev) => {
+                    const msg = ev.data;
+                    if (!msg || msg.sender === DEVICE_INSTANCE_ID) return;
+                    if (msg.type === 'FULL_SYNC_STATE' && msg.payload) {
+                        applyCloudPayload(msg.payload, true);
+                    } else if (msg.type === 'REQUEST_CLOUD_PULL') {
+                        pullFromCloudNow(true);
+                    }
+                };
+            }
+        } catch (e) {}
 
-        if (liveBroadcastChannel) {
-            liveBroadcastChannel.onmessage = (event) => {
-                if (!event || !event.data || event.data.sender === DEVICE_INSTANCE_ID) return;
-                if (event.data.type === 'FULL_SYNC_STATE' && event.data.payload) {
-                    applyCloudPayload(event.data.payload, true);
-                } else if (event.data.type === 'REQUEST_CLOUD_PULL') {
-                    pullFromCloudNow(true);
-                }
-            };
+        function saveCustomJsonBinApi() {
+            const newId = (document.getElementById('adminJsonBinIdInput')?.value || '').trim();
+            const newKey = (document.getElementById('adminJsonBinKeyInput')?.value || '').trim();
+            if (newId) {
+                JSONBIN_BIN_ID = newId;
+                localStorage.setItem('franca_jsonbin_id', JSONBIN_BIN_ID);
+            }
+            if (newKey) {
+                JSONBIN_MASTER_KEY = newKey;
+                localStorage.setItem('franca_jsonbin_key', JSONBIN_MASTER_KEY);
+            }
+            cloudInitialized = false;
+            lastLocalUpdateTimestamp = 0;
+            pullFromCloudNow(false);
         }
 
         /* Offline IndexedDB Mirror for Unlimited Storage Without Internet */
@@ -3107,16 +3130,20 @@
 
             if (status === 'syncing') {
                 dots.forEach(d => { if (d) { d.style.background = '#F59E0B'; d.style.boxShadow = '0 0 8px #F59E0B'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'ONLINE SYNC • <span style="color:#FDE68A;">SYNCING</span>'; });
-                if (statusText) { statusText.textContent = 'Online Cloud: Syncing all devices...'; statusText.style.color = '#FDE68A'; }
+                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span style="color:#FDE68A;">SYNCING</span>'; });
+                if (statusText) { statusText.textContent = 'JSONBin API: Syncing all devices...'; statusText.style.color = '#FDE68A'; }
+            } else if (status === 'auth_error') {
+                dots.forEach(d => { if (d) { d.style.background = '#EF4444'; d.style.boxShadow = '0 0 10px #EF4444'; } });
+                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span style="color:#FCA5A5;">KEY ERROR (401)</span>'; });
+                if (statusText) { statusText.textContent = 'JSONBin API Error: Check X-Master-Key in Admin Panel'; statusText.style.color = '#FCA5A5'; }
             } else if (status === 'offline') {
-                dots.forEach(d => { if (d) { d.style.background = '#38BDF8'; d.style.boxShadow = '0 0 8px #38BDF8'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'OFFLINE • <span style="color:#38BDF8;">LOCAL SAVED</span>'; });
-                if (statusText) { statusText.textContent = 'Offline Mode: Queued for Auto-Sync'; statusText.style.color = '#38BDF8'; }
+                dots.forEach(d => { if (d) { d.style.background = '#22C55E'; d.style.boxShadow = '0 0 10px #22C55E'; } });
+                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span class="live-status-green">LIVE (LOCAL + QUEUED)</span>'; });
+                if (statusText) { statusText.textContent = 'JSONBin API: Saved Locally & Ready to Sync'; statusText.style.color = '#34D399'; }
             } else {
                 dots.forEach(d => { if (d) { d.style.background = '#22C55E'; d.style.boxShadow = '0 0 10px #22C55E'; } });
-                labels.forEach(l => { if (l) l.innerHTML = 'ONLINE LIVE • <span class="live-status-green">ALL SYNCED</span>'; });
-                if (statusText) { statusText.textContent = 'Online Live: All Devices Identical'; statusText.style.color = '#34D399'; }
+                labels.forEach(l => { if (l) l.innerHTML = 'JSONBIN API • <span class="live-status-green">LIVE</span>'; });
+                if (statusText) { statusText.textContent = 'JSONBin API: Connected & Live'; statusText.style.color = '#34D399'; }
             }
         }
 
@@ -3154,7 +3181,7 @@
             if (localDataDirty) {
                 try {
                     const payload = JSON.stringify(buildSyncPayloadObject());
-                    fetch(JSONBIN_BASE_URL, {
+                    fetch(getJsonBinUrl(), {
                         method: 'PUT',
                         keepalive: true,
                         headers: {
@@ -3245,7 +3272,7 @@
                 const payloadObj = buildSyncPayloadObject();
                 const fullJsonStr = JSON.stringify(payloadObj);
 
-                const res = await fetch(JSONBIN_BASE_URL, {
+                const res = await fetch(getJsonBinUrl(), {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
@@ -3262,6 +3289,8 @@
                     if (liveBroadcastChannel) {
                         try { liveBroadcastChannel.postMessage({ type: 'REQUEST_CLOUD_PULL', sender: DEVICE_INSTANCE_ID }); } catch (e) {}
                     }
+                } else if (res && (res.status === 401 || res.status === 403 || res.status === 404)) {
+                    updateCloudSyncBadge('auth_error');
                 } else {
                     updateCloudSyncBadge('offline');
                 }
@@ -3284,7 +3313,7 @@
             if (cloudSyncBusy) return;
             try {
                 const cacheBuster = Date.now();
-                const res = await fetch(`${JSONBIN_BASE_URL}/latest?cb=${cacheBuster}`, {
+                const res = await fetch(`${getJsonBinUrl()}/latest?cb=${cacheBuster}`, {
                     method: 'GET',
                     cache: 'no-store',
                     headers: {
@@ -3294,7 +3323,12 @@
                     }
                 });
                 if (!res || !res.ok) {
-                    updateCloudSyncBadge('offline');
+                    if (res && (res.status === 401 || res.status === 403 || res.status === 404)) {
+                        updateCloudSyncBadge('auth_error');
+                        if (!silent) showToast('JSONBin API Key یان Bin ID هەڵەیە! لە پانێڵی ئەدمین بیگۆڕە.', 'error');
+                    } else {
+                        updateCloudSyncBadge('offline');
+                    }
                     return;
                 }
                 const json = await res.json();
@@ -3345,6 +3379,12 @@
 
         function manualCloudSyncNow() {
             triggerHaptic(30);
+            if (!navigator.onLine) {
+                saveAllDataLocalOnly();
+                updateCloudSyncBadge('offline');
+                showToast(currentLang === 'en' ? 'Saved Offline & Ready for Live Sync!' : 'بە ئۆفلاین خەزن کرا و لە دۆخی LIVE دایە!', 'success');
+                return;
+            }
             updateCloudSyncBadge('syncing');
             if (localDataDirty) {
                 pushToCloudNow().then(() => {
@@ -3436,9 +3476,9 @@
             }
         });
 
-        window.addEventListener('online', () => {
-            if (localDataDirty) pushToCloudNow();
-            else pullFromCloudNow(true);
+        window.addEventListener('offline', () => {
+            saveAllDataLocalOnly();
+            updateCloudSyncBadge('offline');
         });
 
         setInterval(() => {
@@ -3851,6 +3891,10 @@
                 document.getElementById('totalVisitsDisplay').textContent = totalVisits;
                 const adminCodeEl = document.getElementById('adminSyncCodeDisplay');
                 if (adminCodeEl) adminCodeEl.textContent = storeSyncCode;
+                const binIdInp = document.getElementById('adminJsonBinIdInput');
+                const binKeyInp = document.getElementById('adminJsonBinKeyInput');
+                if (binIdInp) binIdInp.value = JSONBIN_BIN_ID;
+                if (binKeyInp) binKeyInp.value = JSONBIN_MASTER_KEY;
                 const fpMsg = document.getElementById('fpStatusMsg');
                 if (fpMsg && localStorage.getItem('franca_device_pin')) {
                     fpMsg.textContent = currentLang === 'en' ? 'Status: Registered & Active' : 'دۆخ: تۆمارکراوە و چالاکە';
@@ -5866,9 +5910,39 @@
         }
 
         /* =========================================================
-           INITIALIZATION ON WINDOW LOAD
+           INITIALIZATION ON WINDOW LOAD + OFFLINE SERVICE WORKER
            ========================================================= */
+        function registerOfflineServiceWorker() {
+            if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+                const swCode = `
+                    const CACHE_NAME = 'franca-mobile-v1';
+                    self.addEventListener('install', (e) => {
+                        self.skipWaiting();
+                        e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['./'])));
+                    });
+                    self.addEventListener('activate', (e) => {
+                        e.waitUntil(self.clients.claim());
+                    });
+                    self.addEventListener('fetch', (e) => {
+                        if (e.request.method !== 'GET' || e.request.url.includes('jsonbin.io')) return;
+                        e.respondWith(
+                            fetch(e.request).then((res) => {
+                                const copy = res.clone();
+                                caches.open(CACHE_NAME).then((c) => c.put(e.request, copy));
+                                return res;
+                            }).catch(() => caches.match(e.request).then((r) => r || caches.match('./')))
+                        );
+                    });
+                `;
+                try {
+                    const blob = new Blob([swCode], { type: 'application/javascript' });
+                    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+                } catch (e) {}
+            }
+        }
+
         window.onload = async function () {
+            registerOfflineServiceWorker();
             if (localStorage.getItem('franca_light_mode') === 'true') document.body.classList.add('light-mode');
             const savedSeason = localStorage.getItem('franca_season');
             if (savedSeason) document.body.classList.add(`theme-${savedSeason}`);
